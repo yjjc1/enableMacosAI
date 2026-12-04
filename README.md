@@ -1,8 +1,8 @@
-# enableMacosAI：在国行 Mac（macOS 27）上恢复 Apple 智能资格
+# enableMacosAI：在国行 Mac（macOS 27）上恢复 Apple 智能资格（TA/A 台湾目标）
 
-本项目用一个极简内核扩展 RegionSpoof（kext），在 **IORegistry 源头**把设备区域码从 `CH/A` 改成
-`LL/A`（美版），让 MobileGestalt 对全系统每个进程都返回美版区域，从而让国行机通过 Apple 智能的
-设备区域资格门。
+本 fork 用一个极简内核扩展 RegionSpoof（kext），在 **IORegistry 源头**把设备区域码从 `CH/A` 改成
+`TA/A`（台湾销售地区），让 MobileGestalt 对全系统每个进程都返回目标地区码，从而检查国行机的
+Apple 智能资格。
 
 **它解决的是资格层，不是 Apple 服务端或 Private Cloud Compute（PCC）的网络层。**`GREYMATTER=4`
 只说明资格通过，不代表云端功能一定可用；联网功能报错时请看「故障排查」里的 PCC 一节。
@@ -13,8 +13,10 @@
 
 ## 当前状态
 
-- **macOS 27.3 Beta（26C5035r）**：在 Mac15,9 / M3 Max 上 kext 已加载、`region-info=LL/A`、
-  `GREYMATTER=4`，端侧模型与 PCC 云端功能均可用。
+- 本 fork 的源码目标是 `region-info=TA/A`（台湾销售地区）。上游在 `LL/A` 上的测试记录不代表
+  `TA/A` 已验证；此 fork 目前尚无 `TA/A` 实机验证结果。
+- 仓库里原有的 `RegionSpoof.kext` 是上游预编译包，仍对应 `LL/A`。安装前必须按 [BUILD.md](BUILD.md)
+  在目标 Mac 上重编；安装器会拒绝安装未重编的旧包。
 
 ## 前置条件（Apple Silicon）
 
@@ -53,13 +55,13 @@ sudo ./install.sh
 
 ```bash
 sudo ./install.sh status      # 体检：SIP / AMFI / region / kext / 资格 / 开机自启
-sudo ./install.sh refresh     # region 已是 LL/A 时重新计算资格，不改 SIP 或文件权限
+sudo ./install.sh refresh     # region 已是 TA/A 时重新计算资格，不改 SIP 或文件权限
 sudo ./install.sh diagnose    # 一键诊断：全部关键状态打成一段纯文本，报 issue 直接贴这个
 sudo ./install.sh pcc         # 只读分类最近 30 分钟的 PCC / 中继 / 令牌状态
 sudo ./install.sh uninstall   # 卸载，重启后恢复原始区域
 ```
 
-安装后的预期结果：`status` 里 `region=LL/A` 为「是」、kext 已加载、`GREYMATTER` 为 4。
+安装后的预期结果：`status` 里 `region=TA/A` 为「是」、kext 已加载、`GREYMATTER` 为 4。
 
 ### 升级与系统更新
 
@@ -82,7 +84,7 @@ sudo kmutil load -p /Library/Extensions/RegionSpoof.kext   # 首次会提示去�
 不用安装器时，手动核对结果：
 
 ```bash
-# region-info 应为 0x4c4c2f41（"LL/A"）
+# region-info 应为 0x54412f41（"TA/A"）
 ioreg -ard1 -c IOPlatformExpertDevice | plutil -p - | grep region-info
 # GREYMATTER 资格应为 4
 sudo /usr/libexec/PlistBuddy -c 'Print :OS_ELIGIBILITY_DOMAIN_GREYMATTER:os_eligibility_answer_t' \
@@ -134,7 +136,7 @@ sudo ./install.sh diagnose
 一次性打成一段纯文本，对照下面各节即可定位。**提 issue 时请贴这段输出**，分享前先检查并去掉你不想
 公开的信息。
 
-### kext 没加载（`region` 不是 LL/A）
+### kext 没加载（`region` 不是 TA/A）
 
 - **kext 签名检查仍开启**：回恢复模式运行 `csrutil enable --without kext`，或完整 `csrutil disable`。
 - **没批准**：`kmutil load -p` 报 not approved。去「隐私与安全性」点允许，然后重启。
@@ -161,10 +163,10 @@ sudo /usr/libexec/PlistBuddy -c "Print :OS_ELIGIBILITY_DOMAIN_GREYMATTER:status"
 
 ### 恢复 SIP 后资格回到 2（文件未锁定）
 
-如果 `region=LL/A`、文件没有 `uchg/schg`，但 `DEVICE_REGION_CODE=2`，可能是资格服务在
+如果 `region=TA/A`、文件没有 `uchg/schg`，但 `DEVICE_REGION_CODE=2`，可能是资格服务在
 kext 修改区域之前启动，保留了旧地区结果。`csrutil enable --without kext` 并不保证允许
 `launchctl kickstart -k system/com.apple.eligibilityd`，它仍可能报 SIP 错误 150。
-旧脚本会吞掉这个错误，仅凭区域为 LL/A 就打印刷新成功。
+旧脚本会吞掉这个错误，仅凭区域为 TA/A 就打印刷新成功。
 类似反馈见 [#92](https://github.com/SkyBlue997/enableMacosAI/issues/92)（评论已提出先手动终止进程）、
 [#126](https://github.com/SkyBlue997/enableMacosAI/issues/126) 和
 [#131](https://github.com/SkyBlue997/enableMacosAI/issues/131)。
@@ -185,11 +187,11 @@ sudo ./install.sh refresh
 
 `refresh` 只处理当前会话。要让开机使用修正后的流程，更新项目后执行一次 `sudo ./install.sh`，
 将新版加载脚本复制到 `/usr/local/bin/region-kext-load.sh`。下次重启后用 `status` 与
-`/var/log/region-kext.log` 验证，成功日志应包含 `OK: region=LL/A, GREYMATTER=4`。
+`/var/log/region-kext.log` 验证，成功日志应包含 `OK: region=TA/A, GREYMATTER=4`。
 
 ### 资格文件被锁定
 
-症状：`region=LL/A`，但 `DEVICE_REGION_CODE` 仍是 2，或者重启后又回退。
+症状：`region=TA/A`，但 `DEVICE_REGION_CODE` 仍是 2，或者重启后又回退。
 **此症状本身不能证明文件锁定**；先看 `status` / `diagnose` 是否实际检测到 `uchg/schg`，没有则参考上一节。
 
 旧教程常让人 `chflags uchg` 锁定资格文件。锁住后 eligibilityd 写不进新结果，`status` / `diagnose`
@@ -249,8 +251,8 @@ sudo ./install.sh pcc --since 2h      # 自定义窗口
 - 资格门的根因：`MGGetStringAnswer("RegionCode") == "CH"` 时 Apple 智能被关闭。
 - 该值**实时**来自 IORegistry `IOPlatformExpertDevice` 的 `region-info` 属性（`"CH/A"`），不是任何
   plist 缓存。macOS 27 的 eligibilityd 基于 SwiftData 实时重算，旧的改 plist / 锁 uchg 方法全部失效。
-- 本 kext 匹配 `IOPlatformExpertDevice`，在 `start()` 里执行 `setProperty("region-info", "LL/A")` 和
-  `setProperty("country-of-origin", "USA")`。全系统进程从源头读到美版，资格、模型下发、前端 UI
+- 本 kext 匹配 `IOPlatformExpertDevice`，在 `start()` 里执行 `setProperty("region-info", "TA/A")` 和
+  `setProperty("country-of-origin", "USA")`。全系统进程从源头读到目标地区，资格、模型下发、前端 UI
   都随之生效，无需逐进程注入。
 
 ## 文件
