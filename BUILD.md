@@ -1,6 +1,7 @@
 # 从源码编译 RegionSpoof.kext
 
-仅在**换 macOS 大版本**(prebuilt kext 被拒)、或想自行审计/修改后重编时需要。
+这个 fork 已将源码目标改为 `TA/A`，但仓库自带的 `RegionSpoof.kext` 仍是上游预编译包，不能直接安装。
+**首次安装前必须在目标 Mac 上重编**；安装器会检查内嵌版本标记并拒绝旧包。之后换 macOS 大版本、或修改源码时也需要重编。
 前提:装好 Command Line Tools(`xcode-select --install`)。在仓库根目录执行:
 
 ```bash
@@ -34,7 +35,13 @@ sudo codesign -f -s - RegionSpoof.kext
 sudo chown -R 0:0 RegionSpoof.kext
 ```
 
-编好后用 `sudo ./install.sh` 安装(安装 / 验证 / 卸载见 [README](README.md))。
+编好后先核对目标标记，再用 `sudo ./install.sh` 安装(安装 / 验证 / 卸载见 [README](README.md))：
+
+```bash
+/usr/bin/strings RegionSpoof.kext/Contents/MacOS/RegionSpoof | /usr/bin/grep -F 'RegionSpoof: region-info=TA/A'
+```
+
+应能看到 `TA/A`。未重编的旧包会被安装器拦下。
 
 > 说明:`-fapple-kext -mkernel` 走 kext 专用 ABI;`-lkmod -lkmodc++ -lcc_kext` + `-Xlinker -kext`
 > 是 kext 必需的链接库。`codesign -s -` 是 ad-hoc 签名(因此**必须 Permissive / 完整关 SIP** 才能加载;
