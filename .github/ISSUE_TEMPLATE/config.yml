@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安装说明与故障排查
+    url: https://github.com/yjjc1/enableMacosAI/blob/main/README.md
+    about: 查看前置条件、常见问题与诊断方式。
