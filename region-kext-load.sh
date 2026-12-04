@@ -152,23 +152,23 @@ region_loader_main(){
   [ -n "$out" ] && printf '%s\n' "$out" | /usr/bin/tail -5 | /usr/bin/sed "s/^/$(ts) kmutil: /"
   echo "$(ts) kmutil load exit=$rc"
   for ((i=0; i<10; i++)); do
-    [ "$(region)" = LL/A ] && break
+    [ "$(region)" = TA/A ] && break
     sleep 1
   done
-  if [ "$(region)" != LL/A ]; then
+  if [ "$(region)" != TA/A ]; then
     echo "$(ts) FAILED: region is still $(region); kext not effective (run: sudo ./install.sh diagnose)"
     return 1
   fi
   if ! run_refresh; then
-    echo "$(ts) FAILED: region=LL/A, but eligibility refresh was not verified"
+    echo "$(ts) FAILED: region=TA/A, but eligibility refresh was not verified"
     return 1
   fi
   answer="$(eligibility_answer)"
   if [ "$answer" != 4 ]; then
-    echo "$(ts) WARNING: region=LL/A, GREYMATTER=${answer:-unknown}; Apple Intelligence eligibility is not ready"
+    echo "$(ts) WARNING: region=TA/A, GREYMATTER=${answer:-unknown}; Apple Intelligence eligibility is not ready"
     return 2
   fi
-  echo "$(ts) OK: region=LL/A, GREYMATTER=4"
+  echo "$(ts) OK: region=TA/A, GREYMATTER=4"
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
