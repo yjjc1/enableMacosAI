@@ -53,7 +53,7 @@ PCC_DIAG="$DIR/pcc-diagnose.sh"
 LOADER_LOG="/var/log/region-kext.log"
 
 # ───────── 状态探测 ─────────
-region_is_LL(){ ioreg -ard1 -c IOPlatformExpertDevice 2>/dev/null | plutil -p - 2>/dev/null | grep -q 4c4c2f41; }
+region_is_TA(){ ioreg -ard1 -c IOPlatformExpertDevice 2>/dev/null | plutil -p - 2>/dev/null | grep -q 54412f41; }
 kext_loaded(){  kmutil showloaded --no-kernel-components 2>/dev/null | grep -qi regionspoof; }
 greymatter(){   /usr/libexec/PlistBuddy -c "Print :OS_ELIGIBILITY_DOMAIN_GREYMATTER:os_eligibility_answer_t" "$ELIG" 2>/dev/null; }
 sip_fully_off(){ csrutil status 2>/dev/null | grep -qi 'System Integrity Protection status: disabled'; }
@@ -69,7 +69,7 @@ amfi_bypass_bootarg(){
 }
 amfi_launch_constraints(){ sysctl -n security.mac.amfi.launch_constraints_enforced 2>/dev/null || echo '?'; }
 
-# 当前区域码(如 LL/A、CH/A、ZP/A),读不到时输出空
+# 当前区域码(如 TA/A、CH/A、ZP/A),读不到时输出空
 region_code(){
   ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null \
     | sed -n 's/.*"region-info" = <\([0-9a-f]\{8\}\).*/\1/p' | head -1 | xxd -r -p 2>/dev/null | tr -cd 'A-Z/'
@@ -141,7 +141,7 @@ refresh_ai(){
 
 do_refresh(){
   banner
-  region_is_LL || die "region 尚未变为 LL/A，请先检查 kext：sudo ./install.sh diagnose"
+  region_is_TA || die "region 尚未变为 TA/A，请先检查 kext：sudo ./install.sh diagnose"
   local rc=0
   refresh_ai || rc=$?
   do_status quiet
@@ -224,12 +224,18 @@ preflight(){
   ok "Apple Silicon · macOS $(sw_vers -productVersion 2>/dev/null)"
   [ -d "$KEXT_SRC" ] || die "找不到 $KEXT_SRC —— 请在项目目录里运行本脚本。"
   ok "项目文件就位"
+  local kext_binary="$KEXT_SRC/Contents/MacOS/RegionSpoof"
+  [ -f "$kext_binary" ] || die "找不到 kext 主程序：$kext_binary"
+  if ! /usr/bin/strings "$kext_binary" | /usr/bin/grep -F 'RegionSpoof: region-info=TA/A' >/dev/null; then
+    die "内含的 RegionSpoof.kext 仍是旧地区版本；请先按 BUILD.md 从源码重编为 TA/A，再运行安装器。"
+  fi
+  ok "kext 已确认是 TA/A 编译版本"
 
   local rc; rc="$(region_code)"
-  if [ -n "$rc" ] && [ "$rc" != "CH/A" ] && [ "$rc" != "LL/A" ]; then
-    warn "本机区域码是 $rc,不是国行(CH/A)。非国行机型(如港版 ZP/A)通常不需要本项目:"
+  if [ -n "$rc" ] && [ "$rc" != "CH/A" ] && [ "$rc" != "TA/A" ] && [ "$rc" != "LL/A" ]; then
+    warn "本机区域码是 $rc,不是国行(CH/A)、台湾目标(TA/A)或美版(LL/A)。其他地区机型通常不需要本项目:"
     echo "  在大陆用不了多半是网络问题,见 README「故障排查」的 PCC 一节。"
-    echo "  继续安装会把区域改成 LL/A,一般无害;不想装可 Ctrl+C 退出。"
+    echo "  继续安装会把区域改成 TA/A（台湾目标）；不想装可 Ctrl+C 退出。"
     sleep 3
   fi
 
@@ -307,12 +313,12 @@ do_install(){
     echo "  2. 重启 Mac(可能要两次);重启后运行 sudo ./install.sh status 确认"
     [ -n "$out" ] && printf '%s（kmutil 提示:%s）%s\n' "$C" "$(printf '%s' "$out" | tail -1)" "$N"
     hr; exit 0
-  elif kext_loaded && region_is_LL; then
-    ok "kext 已在运行,region-info 已是 LL/A"
+  elif kext_loaded && region_is_TA; then
+    ok "kext 已在运行,region-info 已是 TA/A"
   else
     out="$(kmutil load -p "$KEXT_DST" 2>&1 || true)"
-    if region_is_LL; then
-      ok "kext 加载成功,region-info = LL/A(美版)"
+    if region_is_TA; then
+      ok "kext 加载成功,region-info = TA/A(台湾目标)"
     else
       explain_load_failure "$out"
       exit 0
@@ -329,7 +335,7 @@ do_install(){
   elif [ -n "$stale" ]; then
     warn "资格结果不可信:$stale"
     echo "  处理方法见 README「资格文件被锁定」一节。"
-  elif region_is_LL && [ "$(greymatter)" = "4" ]; then
+  elif region_is_TA && [ "$(greymatter)" = "4" ]; then
     ok "${W}Apple 智能已开启!${N}"
     echo "  • 端侧(校对/摘要/Genmoji/写作工具基础项):即刻可用"
     echo "  • PCC 云端是独立链路；请用 'sudo ./install.sh pcc' 验证，资格通过不等于云端必定成功"
@@ -367,7 +373,7 @@ do_status(){
   fi
   printf '  %-14s %s\n' "AMFI 绕过:"   "$(amfi_bypass_bootarg && echo "${R}boot-arg 存在${N}" || echo "${G}未发现${N}")"
   printf '  %-14s %s\n' "启动约束:"     "$(amfi_launch_constraints)（只作状态展示，不单独判定 PCC）"
-  printf '  %-14s %s\n' "region=LL/A:"  "$(region_is_LL && echo "${G}是${N}" || echo "${R}否(当前 $(region_label))${N}")"
+  printf '  %-14s %s\n' "region=TA/A:"  "$(region_is_TA && echo "${G}是${N}" || echo "${R}否(当前 $(region_label))${N}")"
   printf '  %-14s %s\n' "kext 已加载:"   "$(kext_loaded && echo "${G}是${N}" || echo "${R}否${N}")"
   local gm; gm="$(greymatter)"
   local stale; stale="$(elig_stale_reason)"
@@ -429,7 +435,7 @@ do_diagnose(){
   echo "## 区域 & kext"
   region="$(ioreg -ard1 -c IOPlatformExpertDevice 2>/dev/null | plutil -p - 2>/dev/null | grep -i region-info | head -1 | sed 's/^ *//')"
   echo "  region-info: ${region:-未读到}"
-  echo "    (含 4c4c2f41 = \"LL/A\" 美版✓ ；43482f41 = \"CH/A\" 国行✗，说明 kext 没生效)"
+   echo "    (54412f41 = \"TA/A\" 台湾目标；4c4c2f41 = \"LL/A\" 美国；43482f41 = \"CH/A\" 中国大陆；若仍是 CH/A，说明 kext 没生效)"
   echo "  当前区域码: $(region_label)"
   echo "  kext 已加载: $(kext_loaded && echo '是 ✓' || echo '否 ✗')"
   echo "  开机加载脚本: $([ -x "$LOADER_DST" ] && echo '在' || echo "缺失 ✗ ($LOADER_DST)")；LaunchDaemon: $([ -f "$PLIST_DST" ] && echo '在' || echo '缺失')"
