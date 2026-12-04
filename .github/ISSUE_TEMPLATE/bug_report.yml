@@ -1,0 +1,74 @@
+name: 错误回报
+description: 回报安装、地区码、资格或功能问题
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        附诊断内容前请先删去私人资料。不要贴序号、Apple ID、密码、恢复密钥、验证码、令牌或未筛选的系统日志。
+  - type: dropdown
+    id: category
+    attributes:
+      label: 问题类别
+      options:
+        - 安装或 kext 加载
+        - 地区码或资格判断
+        - Apple Intelligence 功能
+        - PCC 云端
+        - 开机自启或卸载
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Mac 型号识别码
+      description: 例如 Mac15,9；请勿提供序号。
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS 版本与 build 编号
+    validations:
+      required: true
+  - type: dropdown
+    id: startup-disk
+    attributes:
+      label: 启动磁盘
+      options:
+        - 内置磁盘
+        - 外接磁盘
+        - 不确定
+    validations:
+      required: true
+  - type: textarea
+    id: install
+    attributes:
+      label: 安装方式与已完成步骤
+      description: 是否重新编译、批准扩展并重启？
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 重现步骤及预期/实际结果
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断输出（可选）
+      description: 可贴 sudo ./install.sh diagnose 的相关内容；PCC 问题可补充 sudo ./install.sh pcc 的分类结果。请先检查并删去私人资料。
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 隐私检查
+      options:
+        - label: 我已移除序号、Apple ID、密码、恢复密钥、验证码、令牌及其他私人资料
+          required: true
